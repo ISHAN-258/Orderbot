@@ -1,0 +1,17 @@
+# secrets
+.env
+
+# db (regenerate via setup_db.py; don't ship data in git)
+orderbot.db
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# streamlit
+.streamlit/secrets.toml
+
+# os
+.DS_Store
