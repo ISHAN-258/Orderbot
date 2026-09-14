@@ -1,22 +1,36 @@
 """
 setup_db.py
-Creates orderbot.db (SQLite) with sample customers + orders data.
-Run once: python setup_db.py
+Creates + seeds tables (customers, orders) on Azure Database for
+PostgreSQL. Run once (safe to re-run — drops and recreates tables):
+    python setup_db.py
 """
 
-import sqlite3
 import os
+import psycopg2
+from dotenv import load_dotenv
 
-DB_PATH = os.path.join(os.path.dirname(__file__), "orderbot.db")
+load_dotenv()
+
+PG_HOST = os.getenv("PG_HOST")
+PG_PORT = os.getenv("PG_PORT", "5432")
+PG_DBNAME = os.getenv("PG_DBNAME", "postgres")
+PG_USER = os.getenv("PG_USER")
+PG_PASSWORD = os.getenv("PG_PASSWORD")
 
 
 def create_and_seed():
-    # Fresh start every run — fine for a prototype demo.
-    if os.path.exists(DB_PATH):
-        os.remove(DB_PATH)
-
-    conn = sqlite3.connect(DB_PATH)
+    conn = psycopg2.connect(
+        host=PG_HOST,
+        port=PG_PORT,
+        dbname=PG_DBNAME,
+        user=PG_USER,
+        password=PG_PASSWORD,
+        sslmode="require",
+    )
     cur = conn.cursor()
+
+    cur.execute("DROP TABLE IF EXISTS orders")
+    cur.execute("DROP TABLE IF EXISTS customers")
 
     cur.execute(
         """
@@ -32,11 +46,10 @@ def create_and_seed():
         """
         CREATE TABLE orders (
             order_id INTEGER PRIMARY KEY,
-            customer_id INTEGER NOT NULL,
+            customer_id INTEGER NOT NULL REFERENCES customers (customer_id),
             product TEXT NOT NULL,
             status TEXT NOT NULL,
-            eta_days INTEGER,
-            FOREIGN KEY (customer_id) REFERENCES customers (customer_id)
+            eta_days INTEGER
         )
         """
     )
@@ -62,12 +75,15 @@ def create_and_seed():
         (1010, 5, "Desk Lamp", "Processing", 6),
     ]
 
-    cur.executemany("INSERT INTO customers VALUES (?, ?, ?)", customers)
-    cur.executemany("INSERT INTO orders VALUES (?, ?, ?, ?, ?)", orders)
+    cur.executemany("INSERT INTO customers VALUES (%s, %s, %s)", customers)
+    cur.executemany(
+        "INSERT INTO orders VALUES (%s, %s, %s, %s, %s)", orders
+    )
 
     conn.commit()
+    cur.close()
     conn.close()
-    print(f"DB created + seeded at {DB_PATH}")
+    print(f"Connected to {PG_HOST}/{PG_DBNAME}")
     print(f"{len(customers)} customers, {len(orders)} orders inserted.")
 
 
