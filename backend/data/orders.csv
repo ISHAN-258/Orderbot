@@ -1,0 +1,11 @@
+order_id,customer_id,product,status,eta_days
+1001,1,Wireless Mouse,Shipped,2
+1002,1,Mechanical Keyboard,Delivered,0
+1003,2,USB-C Hub,Processing,5
+1004,2,Laptop Stand,Shipped,3
+1005,3,Noise Cancelling Headphones,Delivered,0
+1006,3,Webcam 1080p,Cancelled,
+1007,4,Portable SSD 1TB,Processing,4
+1008,4,Monitor 24-inch,Shipped,1
+1009,5,Gaming Chair,Delivered,0
+1010,5,Desk Lamp,Processing,6

@@ -1,22 +1,14 @@
 """
 chat_engine.py
-LLM + function-calling loop. Uses the OpenAI Python SDK, which also works
-against Azure OpenAI's endpoint AND Groq's endpoint (both are OpenAI-API
-compatible) — so swapping backends later is just changing env vars, no
-code rewrite.
+LLM + function-calling loop, with a daily token budget so no one
+(accidentally or on purpose) burns through the Groq free quota.
 
-Backend picked by LLM_BACKEND env var: "groq" (default, free, no card
-needed) | "openai" | "azure".
-
-Flow:
-  1. Send user message + tool schema to model.
-  2. If model requests a tool call -> run the real Python function -> feed
-     result back to model.
-  3. Model replies in natural language -> return that to caller.
+Backend picked by LLM_BACKEND env var: "groq" (default) | "openai" | "azure".
 """
 
 import os
 import json
+import time
 from dotenv import load_dotenv
 from db_functions import TOOLS, FUNCTION_MAP
 
@@ -32,18 +24,16 @@ if BACKEND == "azure":
         api_version=os.getenv("AZURE_OPENAI_API_VERSION", "2024-08-01-preview"),
         azure_endpoint=os.getenv("AZURE_OPENAI_ENDPOINT"),
     )
-    MODEL_NAME = os.getenv("AZURE_OPENAI_DEPLOYMENT")  # deployment name, not model name
+    MODEL_NAME = os.getenv("AZURE_OPENAI_DEPLOYMENT")
 
 elif BACKEND == "groq":
     from openai import OpenAI
 
-    # Groq's API is OpenAI-compatible — same SDK, different base_url.
-    # Free API key from console.groq.com, no card required.
     client = OpenAI(
         api_key=os.getenv("GROQ_API_KEY"),
         base_url="https://api.groq.com/openai/v1",
     )
-    MODEL_NAME = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+    MODEL_NAME = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 
 else:  # "openai"
     from openai import OpenAI
@@ -59,17 +49,56 @@ SYSTEM_PROMPT = (
     "Keep answers short and friendly."
 )
 
+# ---- Token budget guard ----
+# Resets every 24h. Prevents the free Groq quota (or a paid key) from
+# being drained by accidental loops, long messages, or misuse.
+DAILY_TOKEN_LIMIT = int(os.getenv("DAILY_TOKEN_LIMIT", "50000"))
+MAX_MESSAGE_CHARS = int(os.getenv("MAX_MESSAGE_CHARS", "500"))
+MAX_HISTORY_TURNS = int(os.getenv("MAX_HISTORY_TURNS", "6"))  # user+assistant pairs kept
+
+_usage = {"tokens_used": 0, "window_start": time.time()}
+
+
+def _check_and_reset_window():
+    if time.time() - _usage["window_start"] > 86400:  # 24 hours
+        _usage["tokens_used"] = 0
+        _usage["window_start"] = time.time()
+
+
+def get_remaining_budget() -> int:
+    _check_and_reset_window()
+    return max(0, DAILY_TOKEN_LIMIT - _usage["tokens_used"])
+
+
+class TokenLimitExceeded(Exception):
+    pass
+
 
 def run_chat(user_message: str, history: list[dict] | None = None) -> tuple[str, list[dict]]:
     """
     Run one turn of the conversation.
-    `history` is the prior list of role/content messages (excluding system).
-    Returns (assistant_reply_text, updated_history).
+    Raises TokenLimitExceeded if the daily budget is already used up.
+    Raises ValueError if the message is too long.
     """
     if history is None:
         history = []
 
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}] + history + [
+    _check_and_reset_window()
+    if _usage["tokens_used"] >= DAILY_TOKEN_LIMIT:
+        raise TokenLimitExceeded(
+            f"Daily token budget ({DAILY_TOKEN_LIMIT}) reached. Try again later."
+        )
+
+    if len(user_message) > MAX_MESSAGE_CHARS:
+        raise ValueError(
+            f"Message too long ({len(user_message)} chars). "
+            f"Keep it under {MAX_MESSAGE_CHARS} characters."
+        )
+
+    # Trim history so old turns don't silently balloon token usage
+    trimmed_history = history[-(MAX_HISTORY_TURNS * 2):]
+
+    messages = [{"role": "system", "content": SYSTEM_PROMPT}] + trimmed_history + [
         {"role": "user", "content": user_message}
     ]
 
@@ -79,20 +108,18 @@ def run_chat(user_message: str, history: list[dict] | None = None) -> tuple[str,
         tools=TOOLS,
         tool_choice="auto",
     )
+    _record_usage(response)
 
     msg = response.choices[0].message
 
-    # Loop while the model keeps requesting tool calls (usually just once)
     while msg.tool_calls:
-        messages.append(msg)  # the assistant's tool-call request
+        messages.append(msg)
 
         for tool_call in msg.tool_calls:
             fn_name = tool_call.function.name
             fn_args = json.loads(tool_call.function.arguments)
             fn = FUNCTION_MAP.get(fn_name)
-
             result = fn(**fn_args) if fn else {"error": f"Unknown function {fn_name}"}
-
             messages.append(
                 {
                     "role": "tool",
@@ -107,11 +134,18 @@ def run_chat(user_message: str, history: list[dict] | None = None) -> tuple[str,
             tools=TOOLS,
             tool_choice="auto",
         )
+        _record_usage(response)
         msg = response.choices[0].message
 
     final_text = msg.content or ""
-    updated_history = history + [
+    updated_history = trimmed_history + [
         {"role": "user", "content": user_message},
         {"role": "assistant", "content": final_text},
     ]
     return final_text, updated_history
+
+
+def _record_usage(response):
+    usage = getattr(response, "usage", None)
+    if usage and getattr(usage, "total_tokens", None):
+        _usage["tokens_used"] += usage.total_tokens
