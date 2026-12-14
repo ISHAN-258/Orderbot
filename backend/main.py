@@ -8,11 +8,16 @@ Run:
     uvicorn main:app --reload --port 8000
 """
 
+import logging
+from typing import Literal
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from chat_engine import run_chat, TokenLimitExceeded, get_remaining_budget
+
+log = logging.getLogger("orderbot")
 
 app = FastAPI(title="Order Status Bot API")
 
@@ -26,13 +31,15 @@ app.add_middleware(
 
 
 class ChatMessage(BaseModel):
-    role: str
-    content: str
+    # Only user/assistant turns may come from the browser. A "system" or
+    # "tool" message here could rewrite the bot's rules or fake DB results.
+    role: Literal["user", "assistant"]
+    content: str = Field(max_length=4000)
 
 
 class ChatRequest(BaseModel):
     message: str
-    history: list[ChatMessage] = []
+    history: list[ChatMessage] = Field(default_factory=list, max_length=40)
 
 
 class ChatResponse(BaseModel):
@@ -55,8 +62,10 @@ def chat(req: ChatRequest):
         raise HTTPException(status_code=429, detail=str(e))
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error talking to the model: {e}")
+    except Exception:
+        # Log the details on the server; don't show internals to the user
+        log.exception("Chat request failed")
+        raise HTTPException(status_code=500, detail="Something went wrong. Please try again.")
 
     return ChatResponse(
         reply=reply,
