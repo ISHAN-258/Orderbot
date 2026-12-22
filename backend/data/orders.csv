@@ -1,11 +1,57 @@
-order_id,customer_id,product,status,eta_days
-1001,1,Wireless Mouse,Shipped,2
-1002,1,Mechanical Keyboard,Delivered,0
-1003,2,USB-C Hub,Processing,5
-1004,2,Laptop Stand,Shipped,3
-1005,3,Noise Cancelling Headphones,Delivered,0
-1006,3,Webcam 1080p,Cancelled,
-1007,4,Portable SSD 1TB,Processing,4
-1008,4,Monitor 24-inch,Shipped,1
-1009,5,Gaming Chair,Delivered,0
-1010,5,Desk Lamp,Processing,6
+order_id,customer_id,order_date,status,courier,tracking_no,eta_date,total_inr,ship_city
+1001,1,2026-12-22,Packed,India Post,IN562342478,2026-12-26,5999,Lucknow
+1002,1,2026-12-21,Processing,,,2026-12-27,7498,Lucknow
+1003,1,2026-12-16,Returned,Blue Dart,BL874679355,,1299,Lucknow
+1004,1,2026-12-05,Delivered,Blue Dart,BL935940501,2026-12-08,11096,Lucknow
+1005,2,2026-12-07,Cancelled,,,,4698,Delhi
+1006,2,2026-12-20,Processing,,,2026-12-27,17996,Delhi
+1007,3,2026-12-14,Cancelled,,,,8998,Mumbai
+1008,3,2026-12-20,Processing,,,2026-12-27,2398,Mumbai
+1009,3,2026-12-19,Shipped,Delhivery,DE325727069,2026-12-24,7797,Mumbai
+1010,3,2026-12-15,Returned,Blue Dart,BL256083589,,3796,Mumbai
+1011,4,2026-11-27,Delivered,DTDC,DT280907100,2026-11-30,2499,Bengaluru
+1012,4,2026-12-07,Delivered,DTDC,DT596831985,2026-12-10,10097,Bengaluru
+1013,4,2026-11-27,Cancelled,,,,12497,Bengaluru
+1014,4,2026-12-20,Delivered,Ekart,EK661974470,2026-12-23,4798,Bengaluru
+1015,5,2026-12-22,Packed,DTDC,DT339310099,2026-12-26,28596,Pune
+1016,5,2026-12-20,Returned,Delhivery,DE477751433,,28295,Pune
+1017,5,2026-11-27,Cancelled,,,,3498,Pune
+1018,6,2026-12-18,Cancelled,,,,8597,Jaipur
+1019,6,2026-12-20,Processing,,,2026-12-27,8597,Jaipur
+1020,6,2026-12-19,Delivered,Ekart,EK367412341,2026-12-22,4999,Jaipur
+1021,6,2026-12-06,Delivered,Blue Dart,BL205821009,2026-12-09,8697,Jaipur
+1022,7,2026-12-19,Out for delivery,Ekart,EK371044281,2026-12-22,12897,Kolkata
+1023,7,2026-12-21,Delivered,Ekart,EK298409059,2026-12-25,6098,Kolkata
+1024,8,2026-12-06,Shipped,Ekart,EK640648162,2026-12-24,299,Hyderabad
+1025,8,2026-12-19,Cancelled,,,,3098,Hyderabad
+1026,8,2026-11-27,Shipped,India Post,IN301076057,2026-12-24,1396,Hyderabad
+1027,8,2026-12-14,Out for delivery,India Post,IN946865308,2026-12-22,3098,Hyderabad
+1028,9,2026-11-29,Delivered,DTDC,DT420336412,2026-12-02,2899,Chennai
+1029,9,2026-12-02,Cancelled,,,,3798,Chennai
+1030,10,2026-12-12,Delivered,Blue Dart,BL131091615,2026-12-15,23998,Prayagraj
+1031,10,2026-12-21,Packed,DTDC,DT598582357,2026-12-26,10897,Prayagraj
+1032,10,2026-12-21,Packed,India Post,IN228381493,2026-12-26,7397,Prayagraj
+1033,10,2026-12-20,Delivered,DTDC,DT252049482,2026-12-22,3499,Prayagraj
+1034,11,2026-12-20,Packed,India Post,IN267956531,2026-12-26,14795,Indore
+1035,11,2026-12-20,Processing,,,2026-12-27,13999,Indore
+1036,12,2026-12-02,Delivered,India Post,IN415347254,2026-12-05,3698,Varanasi
+1037,12,2026-12-21,Packed,Ekart,EK437787054,2026-12-26,1398,Varanasi
+1038,13,2026-12-08,Out for delivery,Blue Dart,BL711236409,2026-12-22,8996,Lucknow
+1039,13,2026-12-10,Cancelled,,,,5298,Lucknow
+1040,13,2026-12-19,Cancelled,,,,23997,Lucknow
+1041,14,2026-12-21,Processing,,,2026-12-27,7297,Delhi
+1042,14,2026-11-27,Out for delivery,Delhivery,DE381663619,2026-12-22,7097,Delhi
+1043,14,2026-12-21,Processing,,,2026-12-27,4198,Delhi
+1044,14,2026-12-22,Shipped,Ekart,EK249827351,2026-12-24,10596,Delhi
+1045,15,2026-12-18,Cancelled,,,,2498,Mumbai
+1046,15,2026-12-20,Packed,Ekart,EK678468104,2026-12-26,7697,Mumbai
+1047,15,2026-12-10,Out for delivery,Delhivery,DE445045664,2026-12-22,18797,Mumbai
+1048,15,2026-11-28,Shipped,Ekart,EK245711737,2026-12-24,1499,Mumbai
+1049,16,2026-12-07,Delivered,Blue Dart,BL518251525,2026-12-10,9095,Bengaluru
+1050,16,2026-12-14,Returned,Ekart,EK521851592,,2899,Bengaluru
+1051,17,2026-12-20,Processing,,,2026-12-27,11098,Pune
+1052,17,2026-12-16,Delivered,India Post,IN543929200,2026-12-19,16796,Pune
+1053,18,2026-12-20,Delivered,DTDC,DT304119876,2026-12-25,2198,Jaipur
+1054,18,2026-12-21,Cancelled,,,,2498,Jaipur
+1055,18,2026-12-21,Packed,Delhivery,DE823210819,2026-12-26,798,Jaipur
+1056,18,2026-12-05,Delivered,Ekart,EK489329975,2026-12-08,2199,Jaipur

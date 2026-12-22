@@ -1,128 +1,100 @@
-# Order Status Chatbot
+# Ordo — AI order-support agent
 
-Chatbot that answers customer questions about orders by querying a database
-autonomously via LLM function/tool calling — no human in the loop.
+A customer-support chatbot for a demo online store. Ask
+"Where is my order 1009?", "What's in 1004?", "Track 1003", "Show my orders"
+or "Cancel order 1002" — the LLM picks the right database lookup itself
+(function / tool calling), the backend runs it, and the bot replies in plain
+words. English, Hindi and Hinglish all work.
 
-Handles:
-- "Where is my order #1042?"
-- "What's in order #1042?"
-- "Has order #1042 been delivered yet?"
-- "What orders has customer [name] placed?"
+**Runs completely free:** Groq's free AI tier + Vercel's free plan, and the
+demo data loads into SQLite on its own — no paid database, no cloud credits.
+
+## What it can do
+
+| Tool the LLM can call | What it does | Guardrail |
+|---|---|---|
+| `get_order_status` | status, courier, ETA, latest update | — |
+| `get_order_items` | products, quantities, prices, total | — |
+| `track_shipment` | full tracking timeline | — |
+| `get_customer_orders` | a customer's order list | needs the customer's **email**, not just a name |
+| `request_cancellation` | cancels an order that hasn't shipped | email must match the order; only Processing / Packed |
+
+The UI shows which lookups the model chose for every answer (e.g.
+"⚙ Checked status #1009"), so visitors can see the agent working.
 
 ## Architecture
 
 ```
-React (TypeScript) UI  --HTTP-->  FastAPI backend  --tool call-->  Groq LLM
-        (frontend/)                  (backend/)                        |
-                                         |                              |
-                                         v                              v
-                                  db_functions.py  <---------  tool_call (name+args)
-                                         |
-                                         v
-                              Azure PostgreSQL (customers, orders)
-                                         ^
-                                         |
-                              load_csv_to_db.py  <--  customers.csv / orders.csv
-                               (data ingestion pipeline)
+React + TypeScript UI ──/api/chat──▶ FastAPI ──▶ Groq (gpt-oss) or xAI Grok
+                                       │              │ picks a tool + arguments
+                                       ▼              ▼
+                              db_functions.py ◀── tool call
+                                       │  fixed, parameterised SQL
+                                       ▼
+                     SQLite in memory (from data/*.csv)  — or any Postgres via DATABASE_URL
 ```
 
-The LLM never touches the database directly. It sees three tool
-signatures (`get_order_status`, `get_order_items`, `get_customer_orders`)
-and picks the one that fits the question — the backend runs the real
-SQL and returns the result, which the LLM turns into a natural-language
-reply. The React frontend never talks to Groq or Postgres directly —
-it only calls the FastAPI backend, so no credentials are ever exposed
-to the browser.
+- The LLM never sees the database or writes SQL — it only chooses from 5 tools.
+- Keys stay on the server; the browser only talks to `/api`.
+- Guardrails: daily token budget, message length cap, last 6 turns of history,
+  at most 4 tool rounds per message, the browser can't send `system`/`tool`
+  messages, emails are masked in the tool trace.
+- If a model is retired or busy, the next backup model is tried automatically.
 
-## Data pipeline
+## Demo data
 
-Sample data lives in `backend/data/customers.csv` and `orders.csv`
-rather than being hardcoded in Python. `load_csv_to_db.py` reads those
-files and loads them into the Postgres tables — swap in a real data
-export later by replacing the CSVs, no code change needed.
+`backend/data/` has 18 fake customers, 56 orders, 115 line items and 188
+tracking events (`customers.csv`, `orders.csv`, `order_items.csv`,
+`tracking_events.csv`). Replace the CSVs to use other data — no code change.
+"Reset demo" in the UI undoes cancellations.
 
-## Token / usage guardrails
+Try: `ishan@example.com` (orders 1001–1004), `priya@example.com` (1005–1006),
+`rahul@example.com` (1007–1010).
 
-`chat_engine.py` tracks total tokens used against a rolling 24-hour
-window (`DAILY_TOKEN_LIMIT`, default 50,000). Once the budget is used
-up, the API returns a 429 error until the window resets. Individual
-messages are also capped in length (`MAX_MESSAGE_CHARS`) and only the
-last few conversation turns are sent to the model (`MAX_HISTORY_TURNS`)
-to keep token use predictable — this protects the free Groq quota from
-being drained by long-running or misused sessions.
+## Deploy on Vercel (free)
 
-## Setup & run locally
+1. vercel.com → **Add New → Project** → import this repo. Leave the settings as
+   they are (`vercel.json` builds the frontend and the Python API together).
+2. **Settings → Environment Variables**: add `GROQ_API_KEY`
+   (free at console.groq.com/keys). Optional: `XAI_API_KEY` for Grok.
+3. **Deploy**, then open `/api/health` — it should say `"ai": ["groq"]`.
 
-### 1. Backend
+## Run locally
 
 ```bash
+# backend
 cd backend
-python -m venv venv
-source venv/bin/activate        # Windows: venv\Scripts\activate
-
+python -m venv venv && source venv/bin/activate   # Windows: venv\Scripts\activate
 pip install -r requirements.txt
-
-cp .env.example .env
-# edit .env: paste your Groq API key + Azure Postgres credentials
-
-python load_csv_to_db.py        # loads CSV data into Postgres
-
+cp .env.example .env          # paste GROQ_API_KEY
 uvicorn main:app --reload --port 8000
-```
 
-Backend runs at `http://localhost:8000`. Check `http://localhost:8000/api/health`.
-
-### 2. Frontend
-
-In a second terminal:
-
-```bash
+# frontend (second terminal)
 cd frontend
 npm install
-npm run dev
+npm run dev                   # http://localhost:5173 (proxies /api to :8000)
 ```
 
-Opens at `http://localhost:5173`.
-
-## Plugging in Azure OpenAI (instead of Groq)
-
-In `backend/.env`, set:
-
-```
-LLM_BACKEND=azure
-AZURE_OPENAI_API_KEY=<from Azure Portal -> your resource -> Keys and Endpoint>
-AZURE_OPENAI_ENDPOINT=<same page>
-AZURE_OPENAI_DEPLOYMENT=<the name you gave your model deployment>
-```
-
-No code changes needed — `chat_engine.py` switches client automatically
-based on `LLM_BACKEND`.
-
-## Push to GitHub
+Tests (no network, no key — the LLM is faked):
 
 ```bash
-git init
-git add .
-git commit -m "React frontend + Azure Postgres + CSV pipeline + token limits"
-git branch -M main
-git remote add origin <your-repo-url>
-git push -u origin main
+cd backend && pip install pytest httpx && python -m pytest -q
 ```
 
-`.env` files and `node_modules/` are gitignored — never committed.
+## Using a real Postgres (optional)
 
-## How it works (to explain to your manager)
+Create a free database on Neon or Supabase, put its connection string in
+`DATABASE_URL`, `pip install psycopg2-binary`, and run
+`python load_csv_to_db.py` once. Everything else stays the same.
 
-The LLM is given a list of "tools" (Python function names, descriptions,
-and expected arguments) alongside the user's question — it doesn't see
-the database at all. When it decides a question needs real data, it
-returns a structured request like `get_order_status(order_id=1042)`.
-The backend catches that, runs the SQL query against Postgres, and
-sends the result back to the model as JSON. The model then writes the
-final natural-language reply using that real data — the LLM's job is
-routing and phrasing, not storing or inventing facts.
+## Files
 
-Source data for the database comes from CSV files, loaded via a small
-ingestion pipeline (`load_csv_to_db.py`) rather than being typed
-directly into the application code — closer to how a real system would
-receive data from another source.
+```
+api/index.py              Vercel entry → backend FastAPI app
+backend/main.py           /api/chat, /api/health, /api/reset
+backend/chat_engine.py    LLM loop, providers + fallbacks, token budget, system prompt
+backend/db_functions.py   the 5 tools + their schemas
+backend/db.py             SQLite (default) / Postgres layer, CSV loader
+backend/data/*.csv        demo data
+frontend/src/App.tsx      chat UI with tool trace
+```

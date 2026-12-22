@@ -9,23 +9,29 @@ Run:
 """
 
 import logging
+import os
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from chat_engine import run_chat, TokenLimitExceeded, get_remaining_budget
+from chat_engine import run_chat, TokenLimitExceeded, NoProvider, get_remaining_budget, PROVIDERS
+from db import reset_demo_data
 
 log = logging.getLogger("orderbot")
 
 app = FastAPI(title="Order Status Bot API")
 
-# Allow the local React dev server to call this API
+# On Vercel the page and the API share one domain, so CORS is only needed
+# for local dev or a frontend hosted elsewhere (ALLOWED_ORIGINS, comma-separated).
+origins = ["http://localhost:5173", "http://127.0.0.1:5173"] + [
+    o.strip() for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o.strip()
+]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
-    allow_methods=["*"],
+    allow_origins=origins,
+    allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
 
@@ -42,22 +48,45 @@ class ChatRequest(BaseModel):
     history: list[ChatMessage] = Field(default_factory=list, max_length=40)
 
 
+class ToolCall(BaseModel):
+    name: str
+    args: dict
+    ok: bool
+
+
 class ChatResponse(BaseModel):
     reply: str
     history: list[ChatMessage]
     tokens_remaining: int
+    tools_used: list[ToolCall] = []
 
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "tokens_remaining": get_remaining_budget()}
+    return {
+        "status": "ok",
+        "ai": [p["name"] for p in PROVIDERS] or "no key set",
+        "database": "postgres" if os.getenv("DATABASE_URL") else "sqlite (demo data)",
+        "tokens_remaining": get_remaining_budget(),
+    }
+
+
+@app.post("/api/reset")
+def reset():
+    """Undo demo cancellations (SQLite mode only)."""
+    if os.getenv("DATABASE_URL"):
+        raise HTTPException(status_code=400, detail="Reset only works with the built-in demo data.")
+    reset_demo_data()
+    return {"status": "reset"}
 
 
 @app.post("/api/chat", response_model=ChatResponse)
 def chat(req: ChatRequest):
     history = [m.model_dump() for m in req.history]
     try:
-        reply, updated_history = run_chat(req.message, history)
+        reply, updated_history, tools_used = run_chat(req.message, history)
+    except NoProvider as e:
+        raise HTTPException(status_code=503, detail=str(e))
     except TokenLimitExceeded as e:
         raise HTTPException(status_code=429, detail=str(e))
     except ValueError as e:
@@ -71,4 +100,5 @@ def chat(req: ChatRequest):
         reply=reply,
         history=updated_history,
         tokens_remaining=get_remaining_budget(),
+        tools_used=tools_used,
     )

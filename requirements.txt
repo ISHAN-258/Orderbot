@@ -1,0 +1,4 @@
+# Used by Vercel for api/index.py (same as backend/requirements.txt, minus the dev server)
+fastapi>=0.111.0
+openai>=1.40.0
+python-dotenv>=1.0.1

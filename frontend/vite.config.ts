@@ -5,5 +5,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
+    // Local dev: send /api to the FastAPI server
+    proxy: { "/api": "http://localhost:8000" },
   },
 });
