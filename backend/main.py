@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 
 from chat_engine import run_chat, TokenLimitExceeded, NoProvider, get_remaining_budget, PROVIDERS
 from db import reset_demo_data
+from guard import add_guard
 
 log = logging.getLogger("orderbot")
 
@@ -35,6 +36,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Every chat message uses the free AI quota
+add_guard(app, {"/api/chat": 12, "/api/reset": 4}, everything=120)
+
 
 class ChatMessage(BaseModel):
     # Only user/assistant turns may come from the browser. A "system" or
@@ -44,7 +48,7 @@ class ChatMessage(BaseModel):
 
 
 class ChatRequest(BaseModel):
-    message: str
+    message: str = Field(max_length=4000)
     history: list[ChatMessage] = Field(default_factory=list, max_length=40)
 
 

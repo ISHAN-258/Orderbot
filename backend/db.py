@@ -118,7 +118,7 @@ def cursor():
         import psycopg2  # only needed in Postgres mode
         import psycopg2.extras
 
-        conn = psycopg2.connect(DATABASE_URL, cursor_factory=psycopg2.extras.RealDictCursor)
+        conn = psycopg2.connect(DATABASE_URL, connect_timeout=8, cursor_factory=psycopg2.extras.RealDictCursor)
         try:
             with conn.cursor() as cur:
                 yield cur, "%s"
