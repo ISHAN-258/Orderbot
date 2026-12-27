@@ -141,7 +141,7 @@ export default function App() {
             </div>
           )}
           <button type="button" className="reset" onClick={reset}>Reset demo</button>
-          <p style={{ marginTop: 12, fontSize: 13 }}>Developed by <a href="https://ishantripathi.in" target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>Ishan Tripathi</a></p>
+          <p style={{ marginTop: 12, fontSize: 13 }}><a href="https://ishantripathi.in" target="_blank" rel="noopener noreferrer" title="Ishan Tripathi" style={{ color: "inherit" }}>An Ishan build</a></p>
         </div>
       </aside>
 
