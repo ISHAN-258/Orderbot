@@ -68,7 +68,7 @@ export default function App() {
       setMessages([...next, { role: "assistant", content: res.reply, tools: res.tools_used }]);
       setTokensRemaining(res.tokens_remaining);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong.");
+      setError(err instanceof Error ? err.message : "The bot did not answer. Check your internet and send it again.");
     } finally {
       setLoading(false);
       inputRef.current?.focus();

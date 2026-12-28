@@ -9,7 +9,7 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, { 
     if (!this.state.broken) return this.props.children;
     return (
       <main role="alert" style={{ minHeight: "100dvh", display: "grid", placeContent: "center", justifyItems: "center", gap: 14, padding: 24, textAlign: "center" }}>
-        <h1 style={{ fontSize: "1.6rem" }}>Something went wrong</h1>
+        <h1 style={{ fontSize: "1.6rem" }}>The chat did not load</h1>
         <p style={{ maxWidth: "38ch" }}>The page had a problem. Reload it and ask again.</p>
         <button className="btn" onClick={() => window.location.reload()}>Reload</button>
       </main>

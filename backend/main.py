@@ -98,7 +98,7 @@ def chat(req: ChatRequest):
     except Exception:
         # Log the details on the server; don't show internals to the user
         log.exception("Chat request failed")
-        raise HTTPException(status_code=500, detail="Something went wrong. Please try again.")
+        raise HTTPException(status_code=500, detail="The bot could not answer this one. Send it again in a minute.")
 
     return ChatResponse(
         reply=reply,
